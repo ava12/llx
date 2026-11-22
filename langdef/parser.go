@@ -694,7 +694,7 @@ func (c *parseContext) parseTokenDef(name string) error {
 }
 
 func (c *parseContext) fetchRegexp(e error) (string, error) {
-	types := []string{regexpTok, nameTok}
+	types := []string{regexpTok, templateNameTok}
 	tokens, e := c.fetchAll(types, e)
 	if e != nil {
 		return "", e
@@ -712,8 +712,8 @@ func (c *parseContext) fetchRegexp(e error) (string, error) {
 			content := token.Content()
 			contents = append(contents, content[1:len(content)-1]...)
 
-		case nameTok:
-			content, has := c.templates[token.Text()]
+		case templateNameTok:
+			content, has := c.templates[token.Text()[2:]]
 			if !has {
 				return "", unknownTemplateError(token, token.Text())
 			}

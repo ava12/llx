@@ -7,10 +7,10 @@ A grammar is described using a language resembling EBNF. A self-definition of th
 //
 //  $space = /[ \r\n\t\f]+/; $comment = /#[^\n]*(?:\n|$)/;
 //  $string = /(?:"(?:[^\\"]|\\.)*")|(?:'.*?')/;
-//  $name = name;
+//  $name = $$name;
 //  $dir-name = /![a-z]+/;
-//  $template-name = /\$\$/ name;
-//  $token-name = /\$(?:/ name /)?/;
+//  $template-name = /\$\$/ $$name;
+//  $token-name = /\$(?:/ $$name /)?/;
 //  $regexp = /\/(?:[^\\\/]|\\.)+\//;
 //  $op = /[(){}\[\]=|,;@]/;
 //  $error = /["'!].{0,10}/;
@@ -22,8 +22,8 @@ A grammar is described using a language resembling EBNF. A self-definition of th
 //  langdef = {directive | template-definition | token-definition | layer-definition},
 //            node-definition, {node-definition | layer-definition};
 //  directive = $dir-name, {$token-name | $string}, ';';
-//  template-definition = $template-name, '=', $regexp | $name, {$regexp | name}, ';';
-//  token-definition = $token-name, '=', $regexp | $name, {$regexp | name}, ';';
+//  template-definition = $template-name, '=', $regexp | $template-name, {$regexp | $template-name}, ';';
+//  token-definition = $token-name, '=', $regexp | $template-name, {$regexp | $template-name}, ';';
 //  layer-definition = '@', $name, {layer-command}, ';';
 //  layer-command = $name, '(', [$name | $string, {',', $name | $string}], ')';
 //  node-definition = $name, '=', sequence, ';';
@@ -76,19 +76,19 @@ There must be at least one node definition. All token type definitions and direc
 must precede node definitions.
 
 A template definition has a form:
-  $$template-name = (/regexp/ | template-name) {, (/regexp/ | template-name)} ;
+  $$template-name = (/regexp/ | $$template-name) {, (/regexp/ | $$template-name)} ;
 
 This defines a template that can be used later in other template or token type definitions.
 The resulting regular expression is a concatenation of regexps with delimiters stripped, e.g.
   $$time = /\d\d:\d\d:\d\d/;
   $datetime = /\d{4}-\d\d-\d\d/
-                /(?:T/ time /)?/
-              /|/ time;
+                /(?:T/ $$time /)?/
+              /|/ $$time;
 Is equivalent to:
   $datetime = /\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\d)?|\d\d:\d\d:\d\d/;
 
 Template definition order is important: all templates must be defined before they can be used, e.g.
-  $foo = bar; # bar template is not defined yet
+  $foo = $$bar; # $$bar template is not defined yet
   $$bar = /foo/;
 is an error.
 
@@ -98,7 +98,7 @@ By default, token regular expressions use "s" flag (let "." match "\n"), to over
 with flags (e.g. /"(?U-s:.*)"/).
 
 A token type definition has a form:
-  $type-name = (/regexp/ | template-name) {, (/regexp/ | template-name)} ;
+  $type-name = (/regexp/ | $$template-name) {, (/regexp/ | $$template-name)} ;
 
 The structure is the same as for a template definition.
 

@@ -197,7 +197,7 @@ func TestTemplateDefinedError(t *testing.T) {
 
 func TestUnknownTemplateError(t *testing.T) {
 	samples := []string{
-		"$foo = /bar/ baz;",
+		"$foo = /bar/ $$baz;",
 	}
 	checkErrorCode(t, samples, UnknownTemplateError)
 }
@@ -220,7 +220,7 @@ func TestNoError(t *testing.T) {
 		"$n = /\\S+/; g = $n; @ foo bar() baz();",
 		"$op = /[+-]/; g = \"+\", \"+\" | \"-\";",
 		"$op = /[+-]/; g = '+', '+' | '-';",
-		"$$foo = /foo/; $$bar = /a/foo/z/; $tok = foo/-/bar; g = $tok;",
+		"$$foo = /foo/; $$bar = /a/$$foo/z/; $tok = $$foo/-/$$bar; g = $tok;",
 		"$nl = /\\n/; $name = /\\S+/; g = {$nl | ($name, $nl | $)};",
 	}
 	checkErrorCode(t, samples, 0)
@@ -415,8 +415,8 @@ func TestLayer(t *testing.T) {
 }
 
 func TestTemplates(t *testing.T) {
-	sample := `$$dd = /\d\d/; $$date = /\d{4}-/dd/-/dd; $$time = dd/:/dd/:/dd;
-	$date = date; $time = time; $datetime = date /T/ time;
+	sample := `$$dd = /\d\d/; $$date = /\d{4}-/$$dd/-/$$dd; $$time = $$dd/:/$$dd/:/$$dd;
+	$date = $$date; $time = $$time; $datetime = $$date /T/ $$time;
 	g = $date | $time | $datetime;`
 
 	expected := []string{
