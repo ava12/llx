@@ -4,7 +4,6 @@ package parser
 import (
 	"context"
 	"maps"
-	"regexp"
 	"sort"
 	"strings"
 
@@ -85,14 +84,13 @@ func New(g *grammar.Grammar, opts ...Option) (*Parser, error) {
 		}
 
 		lr := &lrs[t.Group]
-		pattern := "(" + t.Re + ")"
 		lr.types = append(lr.types, lexer.TokenType{i, t.Name})
-		lr.patterns = append(lr.patterns, pattern)
+		lr.patterns = append(lr.patterns, t.Re)
 	}
 
 	ls := make([]*lexer.Lexer, len(lrs))
 	for i := range ls {
-		re, e := regexp.Compile("^(?s:" + strings.Join(lrs[i].patterns, "|") + ")")
+		re, e := lexer.MakeRegexp("s", lrs[i].patterns)
 		if e != nil {
 			return nil, e
 		}

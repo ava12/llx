@@ -2,8 +2,10 @@
 package lexer
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/ava12/llx"
@@ -20,7 +22,7 @@ const (
 	ErrorTokenName = "-error-"
 )
 
-// Error codes used by lexer:
+// Lexical error codes:
 const (
 	// WrongCharError indicates that lexer cannot fetch any token at current position.
 	// Error message contains the rune at current source position.
@@ -28,6 +30,14 @@ const (
 
 	// BadTokenError indicates that lexer has fetched a token of ErrorTokenType.
 	BadTokenError
+)
+
+// Configuration errors:
+var (
+	// Empty token pattern or no patterns.
+	ErrEmptyPattern = errors.New("empty token pattern")
+	// Invalid pattern syntax.
+	ErrInvalidRegexp = errors.New("invalid regular expression")
 )
 
 // TokenType describes token type for specific capturing group of regular expression.
@@ -43,6 +53,28 @@ type TokenType struct {
 type TokenTypeSet = uint64
 
 const AllTokenTypes = TokenTypeSet(1<<64 - 1)
+
+// MakeRegexp creates regular expression suitable for lexer.
+// Accepts RE2 flags and a list of token patterns (must not contain capturing groups).
+// Each token pattern is wrapped in a separate capturing group.
+func MakeRegexp(flags string, patterns []string) (*regexp.Regexp, error) {
+	if len(patterns) == 0 {
+		return nil, ErrEmptyPattern
+	}
+
+	for _, pattern := range patterns {
+		if pattern == "" {
+			return nil, ErrEmptyPattern
+		}
+	}
+
+	re := fmt.Sprintf("^(?%s:(%s))", flags, strings.Join(patterns, ")|("))
+	result, e := regexp.Compile(re)
+	if e != nil {
+		e = fmt.Errorf("%w: %w", ErrInvalidRegexp, e)
+	}
+	return result, e
+}
 
 // Lexer performs lexical analysis of current source in source.Queue using regexp.Regexp.
 // Lexer itself is immutable, stateless, and safe for concurrent use (i.e. the same Lexer instance
