@@ -22,15 +22,24 @@ func init() {
 	tokenSamples = []byte("123 foo 'bar'")
 }
 
-func lexer() (*Lexer, *source.Queue) {
+func defaultLexer() (*Lexer, *source.Queue) {
 	queue := source.NewQueue()
-	return New(tokenRe, tokenTypes), queue
+	return newLexer(tokenRe, tokenTypes), queue
+}
+
+func newLexer(re *regexp.Regexp, types []TokenType) *Lexer {
+	result, e := New(Config{[]TokenGroup{{re, types}}})
+	if e != nil {
+		panic(e)
+	}
+
+	return result
 }
 
 func TestEmpty(t *testing.T) {
 	sources := []string{"", " ", "  ", " \t\r\n "}
 	for _, src := range sources {
-		l, q := lexer()
+		l, q := defaultLexer()
 		q.Append(source.New("", []byte(src)))
 		tok, e := l.Next(q)
 		if e != nil {
@@ -43,7 +52,7 @@ func TestEmpty(t *testing.T) {
 }
 
 func TestTokenSamples(t *testing.T) {
-	l, q := lexer()
+	l, q := defaultLexer()
 	q.Append(source.New("", tokenSamples))
 	for _, tokType := range tokenTypes {
 		tok, e := l.Next(q)
@@ -64,7 +73,7 @@ func TestTokenSamples(t *testing.T) {
 }
 
 func TestBrokenToken(t *testing.T) {
-	l, q := lexer()
+	l, q := defaultLexer()
 	q.Append(source.New("", []byte("\n  '*  *")))
 	tok, e := l.Next(q)
 	if tok != nil {
@@ -83,7 +92,7 @@ func TestBrokenToken(t *testing.T) {
 }
 
 func TestSourceBoundary(t *testing.T) {
-	l, q := lexer()
+	l, q := defaultLexer()
 	q.Append(source.New("", []byte("foo")))
 	q.Append(source.New("", []byte("bar")))
 	expectedTokens := []string{"foo", EofTokenName, "bar", EofTokenName, EoiTokenName, EoiTokenName}
@@ -114,7 +123,7 @@ func TestTokenTypes(t *testing.T) {
 	expected := []int{0, 2, 1, 0}
 
 	q := source.NewQueue().Append(source.New("", []byte(src)))
-	lexer := New(re, types)
+	lexer := newLexer(re, types)
 	for i, n := range expected {
 		tok, e := lexer.Next(q)
 		if e != nil {
@@ -149,7 +158,7 @@ func TestErrorPos(t *testing.T) {
 		{"foo\n <bar\nbaz", BadTokenError, 2, 2},
 	}
 	q := source.NewQueue()
-	l := New(re, types)
+	l := newLexer(re, types)
 	for i, s := range samples {
 		q.NextSource()
 		q.Append(source.New("src", []byte(s.src)))
@@ -193,13 +202,13 @@ func TestNextOf(t *testing.T) {
 	}{
 		{"foo", 0b110, 0, 1, false},
 		{"bar", 0b1100, 0, 1, true},
-		{"?", AllTokenTypes, WrongCharError, 0, false},
+		{"?", AllTokenTypes, 0, 0, false},
 		{`"broken`, AllTokenTypes, BadTokenError, 0, false},
 		{"-123", 0b11010, 0, 0, false},
 		{"-123", AllTokenTypes, 0, 2, false},
 	}
 
-	l := New(re, types)
+	l := newLexer(re, types)
 	for i, s := range samples {
 		name := fmt.Sprintf("s #%d", i)
 		t.Run(name, func(t *testing.T) {

@@ -175,7 +175,11 @@ func init() {
 			`([(){}\[\]=|,;@])|` +
 			`(['"/!].{0,10}))`)
 
-	llxLexer = lexer.New(re, tokenTypes)
+	llxLexer, _ = lexer.New(lexer.Config{
+		Groups: []lexer.TokenGroup{
+			{Re: re, Types: tokenTypes},
+		},
+	})
 }
 
 func newParseContext() *parseContext {

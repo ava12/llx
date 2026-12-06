@@ -36,7 +36,7 @@ type Parser struct {
 	tokenNames map[string]int
 	nodeNames  map[string]int
 	literals   map[string]int
-	lexers     []*lexer.Lexer
+	lexer      *lexer.Lexer
 	layers     []HookLayer
 }
 
@@ -88,21 +88,28 @@ func New(g *grammar.Grammar, opts ...Option) (*Parser, error) {
 		lr.patterns = append(lr.patterns, t.Re)
 	}
 
-	ls := make([]*lexer.Lexer, len(lrs))
-	for i := range ls {
+	conf := lexer.Config{
+		Groups: make([]lexer.TokenGroup, len(lrs)),
+	}
+	for i := range conf.Groups {
 		re, e := lexer.MakeRegexp("s", lrs[i].patterns)
 		if e != nil {
 			return nil, e
 		}
 
-		ls[i] = lexer.New(re, lrs[i].types)
+		conf.Groups[i].Re = re
+		conf.Groups[i].Types = lrs[i].types
+	}
+	lex, e := lexer.New(conf)
+	if e != nil {
+		return nil, e
 	}
 
 	for i, nt := range g.Nodes {
 		nodeNames[nt.Name] = i
 	}
 
-	result := &Parser{g, tokenNames, nodeNames, literals, ls, nil}
+	result := &Parser{g, tokenNames, nodeNames, literals, lex, nil}
 
 	if len(g.Layers) != 0 {
 		knownHookLayerLock.RLock()
@@ -805,26 +812,7 @@ func (pc *ParseContext) handleToken(ctx context.Context, tok *Token, layer int) 
 }
 
 func (pc *ParseContext) fetchToken(types grammar.BitSet) (*Token, error) {
-	var firstError error
-	var result *Token
-	var e error
-
-	for _, l := range pc.parser.lexers {
-		result, e = l.NextOf(pc.sources, types)
-		if e == nil && result != nil {
-			return result, nil
-		}
-
-		if e != nil && firstError == nil {
-			firstError = e
-		}
-	}
-
-	if types == lexer.AllTokenTypes {
-		return nil, firstError
-	}
-
-	return nil, nil
+	return pc.parser.lexer.NextOf(pc.sources, types)
 }
 
 func (pc *ParseContext) isSideToken(t *Token) bool {
